@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Reta Final</title>
+<meta name="description" content="Jogo de corrida 3D com fórmulas e motos, para iPad e iPhone.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#15161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Reta Final">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="boot">
+<div class="posters" aria-hidden="true"><i class="pa"></i><i class="pb"></i></div>
+<canvas id="gl" aria-label="Pista em 3D"></canvas>
+
+<main id="title" class="screen">
+  <h1>Reta Final</h1>
+  <button id="go-formula" class="pick pick-a" type="button"><b>Fórmula</b><span>330 km/h, asas e freada tarde</span></button>
+  <button id="go-moto" class="pick pick-b" type="button"><b>Moto</b><span>Joelho no chão, inclinação e coragem</span></button>
+  <button id="title-set" class="btn ghost corner" type="button">Ajustes</button>
+</main>
+
+<main id="setup" class="screen">
+  <header><button id="back" class="btn ghost" type="button">Voltar</button><h2 id="cat-name">Fórmula</h2><div class="seg" id="modes" role="group" aria-label="Modo"></div><button id="setup-set" class="btn ghost" type="button">Ajustes</button></header>
+  <section class="garage">
+    <p id="team-name"></p>
+    <div class="swatches" id="teams" role="group" aria-label="Equipe"></div>
+    <div class="swatches small" id="helmets" role="group" aria-label="Capacete"></div>
+  </section>
+  <section class="plan">
+    <div id="tracks" role="group" aria-label="Pista"></div>
+    <div id="missions" role="group" aria-label="Missões"></div>
+    <p id="mode-note"></p>
+    <div class="row" id="row-lv"><span id="lv-l">Rivais</span><div class="seg" id="levels" role="group" aria-labelledby="lv-l"></div></div>
+    <div class="row" id="row-lp"><span id="lp-l">Voltas</span><div class="duo"><div class="seg" id="laps" role="group" aria-labelledby="lp-l"></div><div class="seg" id="sky" role="group" aria-label="Tempo"></div></div></div>
+    <div class="cta"><button id="race" class="btn big" type="button">Correr</button><button id="race2" class="btn big alt" type="button" hidden>Recomeçar</button></div>
+  </section>
+</main>
+
+<div id="loading" class="screen"><div><h2 id="load-name">Reta Final</h2><p id="load-note">Aquecendo os motores</p><i class="bar"><i id="load-bar"></i></i></div></div>
+
+<div id="hud" class="screen">
+  <div class="tl"><div class="pos"><b id="h-pos">12</b><span id="h-of">de 12</span></div><ol id="tower"></ol></div>
+  <div class="tc"><div class="lap"><span id="h-lap">Volta 1 de 3</span><b id="h-time">0:00.0</b></div><p id="h-best"></p><b id="h-delta"></b><ul id="goals"></ul></div>
+  <div class="tr"><div class="tb"><button id="b-cam" class="btn hudb" type="button">Câmera</button><button id="b-pause" class="btn hudb" type="button">Pausa</button></div><canvas id="map" width="300" height="220" aria-hidden="true"></canvas></div>
+  <div id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <p id="toast" role="status"></p><p id="hint"></p>
+  <div id="steer"><div id="stick"><i id="knob"></i></div><div class="arrows"><button id="b-left" type="button" aria-label="Esquerda"></button><button id="b-right" type="button" aria-label="Direita"></button></div></div>
+  <div class="dash"><i class="rpm"><i id="h-rpm"></i></i><div><p class="aids"><span id="h-abs">ABS</span><span id="h-tc">TRAÇÃO</span></p><b id="h-gear">1</b><b id="h-speed">0</b><span>km/h</span></div><i class="nrg"><i id="h-nrg"></i></i></div>
+  <div class="pedals"><button id="b-turbo" type="button"><span>Turbo</span></button><button id="b-brake" type="button"><span>Freio</span></button><button id="b-gas" type="button"><span>Acelera</span></button></div>
+  <button id="b-rewind" class="btn hudb" type="button" aria-label="Rebobinar">↺ <b id="h-rw">3</b></button>
+</div>
+
+<div id="editor" role="dialog" aria-label="Editar painel">
+  <b id="e-name"></b>
+  <div class="erow"><span>Tamanho</span><button id="e-less" class="btn" type="button" aria-label="Diminuir">−</button><em id="e-size"></em><button id="e-more" class="btn" type="button" aria-label="Aumentar">+</button></div>
+  <div class="erow"><span>Opacidade</span><button id="e-dim" class="btn" type="button" aria-label="Mais transparente">−</button><em id="e-op"></em><button id="e-lit" class="btn" type="button" aria-label="Mais visível">+</button></div>
+  <div class="erow"><button id="e-hide" class="btn" type="button">Esconder</button><button id="e-flip" class="btn" type="button">Espelhar</button><button id="e-reset" class="btn" type="button">Restaurar</button><button id="e-done" class="btn go" type="button">Pronto</button></div>
+</div>
+
+<div id="results" class="screen"><div class="sheet">
+  <div class="rhead"><b id="r-pos">1º</b><div><h2 id="r-title"></h2><p id="r-sub"></p></div></div>
+  <ul id="r-goals"></ul><p id="r-prize"></p><div class="tables"><ol id="r-list"></ol><div id="r-champ" hidden><h3>Campeonato</h3><ol id="r-points"></ol></div></div>
+  <div class="cta"><button id="r-next" class="btn big" type="button"></button><button id="r-again" class="btn big alt" type="button">Correr de novo</button><button id="r-menu" class="btn big alt" type="button">Menu</button></div>
+</div></div>
+
+<div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="p-title"><div class="sheet">
+  <h2 id="p-title">Pausa</h2>
+  <div class="pbtns" id="p-race"><button id="p-go" class="btn big" type="button">Continuar</button><button id="p-reset" class="btn" type="button">Recolocar na pista</button><button id="p-redo" class="btn" type="button">Recomeçar</button><button id="p-quit" class="btn" type="button">Sair da corrida</button></div>
+  <div class="seg" id="o-tabs" role="group" aria-label="Seção"></div>
+  <div id="opts"></div>
+  <div class="pbtns two" id="o-tools"><button id="p-edit" class="btn" type="button">Editar painel</button><button id="p-zero" class="btn" type="button">Centralizar volante</button></div>
+  <button id="p-close" class="btn big" type="button">Pronto</button>
+</div></div>
+<div id="fail" hidden><p>Este navegador não abriu o modo 3D. No iPad ou iPhone, atualize o sistema e abra de novo.</p></div>
+<script>addEventListener('error',function(e){if(document.body.dataset.screen==='boot'&&(!e.target||e.target===window||e.target.tagName==='SCRIPT'))document.getElementById('fail').hidden=false},true)</script>
+<script type="module" src="js/main.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})</script>
+</body>
+</html>
