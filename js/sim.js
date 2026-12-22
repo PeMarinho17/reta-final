@@ -1,6 +1,7 @@
 // Corrida: física do jogador, rivais, contatos, voltas e classificação. Não conhece tela nem som.
 import { angDiff, latMax, brakeMax, accelMax } from './track.js';
-import { DRIVERS, LEVELS } from './data.js';
+import { DRIVERS, LEVELS, TYRES } from './data.js';
+import { fresh, watch, award, bank, lose, lapped } from './skills.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const G = 9.81;
@@ -10,8 +11,8 @@ export function mulberry(a) {
 }
 
 export class Race {
-  constructor({ track, spec, cat, laps, level, team, seed = 1, help = {}, slot = 9, field = 12, trial = false, rewinds = 0 }) {
-    Object.assign(this, { track, S: spec, cat, laps, level: LEVELS[level], trial, rewinds, past: [], pastT: 0 });
+  constructor({ track, spec, cat, laps, level, team, seed = 1, help = {}, slot = 9, field = 12, trial = false, rewinds = 0, mine = null, tyre = 1, wear = false, elim = 0 }) {
+    Object.assign(this, { track, S: spec, cat, laps, level: typeof level === 'object' ? level : LEVELS[level], trial, rewinds, seed, elim, wear, P: mine || spec, tyre: TYRES[tyre] || TYRES[1], sk: fresh(), rival: null, press: -9, was: 0, cut: elim ? 26 : 0, left: field, dry: track.def.grip > 0.9, past: [], pastT: 0 });
     this.help = { steer: 0.5, brake: false, abs: true, tc: true, ...help };
     this.rnd = mulberry(seed);
     this.grip = track.def.grip;
@@ -31,7 +32,7 @@ export class Race {
         grid: g, prog: -(9 + g * (cat === 'moto' ? 6 : 8.5)), d: (g % 2 ? 1 : -1) * track.half * 0.45,
         v: 0, vx: 0, vz: 0, th: 0, yaw: 0, steer: 0, thr: 0, brk: 0, x: 0, y: 0, z: 0, slope: 0, slip: 0,
         lap: 0, lapStart: 0, last: 0, best: Infinity, laps: [], done: false, finish: Infinity, pos: g + 1,
-        energy: 0.6, turbo: false, draft: 0, surf: 'road', gear: 1, rpm: 0.2, crash: 0, lock: 0, spin: 0, wheelie: 0, fall: 0, abs: 0, tc: 0, use: 0, ghost: 0, hint: 0, topV: 0,
+        energy: 0.6, turbo: false, draft: 0, surf: 'road', gear: 1, rpm: 0.2, crash: 0, lock: 0, spin: 0, wheelie: 0, fall: 0, abs: 0, tc: 0, use: 0, ghost: 0, hint: 0, topV: 0, rubber: 1, wing: 0, open: false, out: 0,
         skill: me ? 0 : this.level.base + this.level.span * d.skill, react: 0.12 + this.rnd() * 0.35,
         bias: (this.rnd() - 0.5) * 1.6, wantD: 0, avoid: 0, avoidT: 0, yield: 0, mood: this.rnd() * 6.28, vd: 0,
       };
@@ -40,7 +41,9 @@ export class Race {
       if (me) this.me = c;
       this.place(c, c.prog, c.d);
     }
-    this.p = {}; this.q = {};
+    this.p = {}; this.q = {}; this.zones = cat === 'formula' && this.dry && !trial && field > 1 ? straights(track) : []; this.zone = -1;
+    // rival da corrida: o mais forte entre os que largam logo à frente
+    this.rival = trial ? null : this.cars.filter((c) => c.ai && c.grid < this.me.grid).slice(-3).sort((a, b) => b.skill - a.skill)[0] || this.cars.find((c) => c.ai) || null;
     // tudo que as missões podem cobrar
     this.stats = { touch: 0, hard: 0, off: 0, wall: 0, crash: 0, reset: 0, passes: 0, draft: 0, turbo: 0, top: 0, brakes: 0, start: this.me.pos, led: 0, rewind: 0 };
     if (trial) { // contra o relógio: já chega lançado na linha
@@ -70,7 +73,7 @@ export class Race {
   }
 
   tick(h, input) {
-    this.clock += h;
+    this.clock += h; if (input.thr > 0.45 && this.was <= 0.45) this.press = this.clock; this.was = input.thr;
     if (this.state === 'grid') {
       const l = clamp(Math.floor((this.clock - 1.2) / 0.8) + 1, 0, 5);
       if (l > this.lights) { this.lights = l; this.emit('light', { n: l }); }
@@ -79,13 +82,31 @@ export class Race {
       if (this.clock < this.goAt) return;
       this.state = 'race'; this.lights = 0; this.emit('go');
     }
+    if (this.press > 0 && !this.shot && !this.trial) { const late = this.press - this.goAt; if (late > -0.12) { this.shot = true; if (late < 0.5 && !this.me.done) { const best = late < 0.26; this.me.v += best ? 5 : 2.5; this.me.vx += Math.sin(this.me.th) * (best ? 5 : 2.5); this.me.vz += Math.cos(this.me.th) * (best ? 5 : 2.5); award(this, best ? 'start' : 'start2'); } } }
     this.time += h; this.remember(h);
     this.drafts();
-    for (const c of this.cars) (c.ai ? this.driveAI(c, h) : this.drivePlayer(c, h, input));
+    this.wings();
+    for (const c of this.cars) if (!c.out) (c.ai ? this.driveAI(c, h) : this.drivePlayer(c, h, input));
     this.contacts();
     for (const c of this.cars) this.laps_(c, h);
-    this.rank(); this.count(h);
+    this.rank(); this.count(h); watch(this, h); if (this.elim) this.knock();
   }
+
+  // Asa móvel: abre nas retas quando o carro da frente está a menos de 1 s, e fecha ao frear.
+  wings() {
+    const m = this.me; if (!this.zones.length || m.done) { m.open = false; m.wing = 0; return; }
+    const L = this.track.L, p = ((m.prog % L) + L) % L, z = this.zones.findIndex(([a, b]) => p >= a && p < b);
+    if (z !== this.zone) { this.zone = z; const near = this.cars.some((o) => o !== m && !o.out && o.prog > m.prog && (o.prog - m.prog) / Math.max(20, m.v) < 1); m.wing = z >= 0 && near && this.time > 12 ? 1 : 0; if (m.wing) this.emit('wing', { on: true }); }
+    const open = !!m.wing && m.thr > 0.5 && m.brk < 0.05 && m.surf === 'road'; if (m.brk > 0.2) m.wing = 0; if (open !== m.open) { m.open = open; if (open) this.emit('wing', { open }); }
+  }
+
+  // Eliminação: de tempos em tempos o último sai.
+  knock() {
+    if (this.me.done || this.time < this.cut) return; this.cut += this.elim; const c = [...this.order].reverse().find((q) => !q.out); this.left--;
+    c.out = this.time; c.ghost = 1e9; c.turbo = false; this.emit('out', { name: c.name, player: c.player, left: this.left });
+    if (c.player) this.stop(c); else if (this.left < 2) this.stop(this.me); this.rank();
+  }
+  stop(c) { bank(this); c.done = true; c.finish = this.time; c.ai = true; c.skill = 0.9; c.turbo = false; c.avoidT = 0; this.rank(); this.state = 'done'; this.emit('finish', { pos: c.pos }); }
 
   count(h) {
     const m = this.me, s = this.stats; if (m.done) return;
@@ -96,14 +117,14 @@ export class Race {
   // Rebobinar: guarda um retrato da corrida a cada 0,2 s e volta uns 4 s.
   remember(h) {
     if (!this.rewinds || this.me.done || (this.pastT += h) < 0.2) return; this.pastT = 0;
-    this.past.push({ time: this.time, stats: { ...this.stats }, cars: this.cars.map((c) => ({ ...c, laps: [...c.laps] })) });
+    this.past.push({ sk: structuredClone(this.sk), rivalDone: this.rivalDone, zone: this.zone, time: this.time, stats: { ...this.stats }, cars: this.cars.map((c) => ({ ...c, laps: [...c.laps] })) });
     if (this.past.length > 26) this.past.shift();
   }
   get canRewind() { return this.rewinds > 0 && this.state === 'race' && this.past.length > 5; }
   rewind() {
     if (!this.canRewind) return false;
     const n = Math.max(0, this.past.length - 21), o = this.past[n]; this.past.length = 0; this.pastT = 0; this.rewinds--;
-    this.time = o.time; this.cars.forEach((c, i) => Object.assign(c, o.cars[i])); const used = this.stats.rewind + 1; Object.assign(this.stats, o.stats, { rewind: used });
+    this.sk = o.sk; this.rivalDone = o.rivalDone; this.zone = o.zone; this.time = o.time; this.cars.forEach((c, i) => Object.assign(c, o.cars[i])); const used = this.stats.rewind + 1; Object.assign(this.stats, o.stats, { rewind: used });
     this.stuck = this.wrongWay = 0; this.me.ghost = Math.max(this.me.ghost, 0.6); this.rank(); this.events.length = 0; this.emit('rewind'); return true;
   }
 
@@ -111,7 +132,7 @@ export class Race {
     for (const c of this.cars) {
       let best = 0;
       for (const o of this.cars) {
-        if (o === c || o.crash) continue;
+        if (o === c || o.crash || o.out) continue;
         const gap = o.prog - c.prog;
         if (gap > 3 && gap < 48 && Math.abs(o.d - c.d) < 2.1) best = Math.max(best, 1 - gap / 52);
       }
@@ -120,7 +141,7 @@ export class Race {
   }
 
   gearbox(c, h) {
-    const S = this.S, top = (g) => S.vmax * 1.03 * Math.pow(g / S.gears, 0.78);
+    const S = c.player ? this.P : this.S, top = (g) => S.vmax * 1.03 * Math.pow(g / S.gears, 0.78);
     let g = c.gear;
     if (c.v > top(g) * 0.975 && g < S.gears) g++;
     else if (g > 1 && c.v < top(g - 1) * 0.86) g--;
@@ -130,7 +151,7 @@ export class Race {
   }
 
   drivePlayer(c, h, inp) {
-    const T = this.track, S = this.S, p = this.p;
+    const T = this.track, S = this.P, p = this.p;
     if (c.ghost > 0) c.ghost -= h;
     if (c.crash > 0) {
       c.crash -= h; c.v *= Math.exp(-1.6 * h); c.vx *= Math.exp(-1.6 * h); c.vz *= Math.exp(-1.6 * h);
@@ -145,7 +166,8 @@ export class Race {
     const off = c.surf === 'off', moto = this.cat === 'moto';
     // no topo de uma lombada o carro fica leve; no fundo de um vale, pesado
     const bend = (T.sample(T.slope, p.s + 7) - T.sample(T.slope, p.s - 7)) / 14, load = clamp(1 + (v0 * v0 * bend) / G, 0.84, 1.14);
-    const g = this.grip * load * (off ? 0.55 : c.surf === 'kerb' ? 0.94 : 1);
+    const life = c.rubber, tread = this.wear ? this.tyre.g * (life > 0.35 ? 1 - (1 - life) * 0.03 : 0.98 - (0.35 - life) * 0.22) : 1;
+    const g = this.grip * tread * load * (off ? 0.55 : c.surf === 'kerb' ? 0.94 : 1);
     // pedais, com freio automático opcional
     let thr = inp.thr, brk = inp.brk;
     if (this.help.brake) {
@@ -158,7 +180,7 @@ export class Race {
     let vf = c.vx * fx + c.vz * fz, vr = c.vx * -fz + c.vz * fx;
     // turbo
     c.turbo = inp.turbo && c.energy > 0.01 && thr > 0.1 && !off;
-    c.energy = clamp(c.energy + (c.turbo ? -h / 5.5 : brk > 0.2 && vf > 15 ? (h / 11) * Math.min(1, brk * 1.4) : h / 46), 0, 1);
+    c.energy = clamp(c.energy + (c.turbo ? -h / (S.tank || 5.5) : brk > 0.2 && vf > 15 ? (h / 11) * Math.min(1, brk * 1.4) : h / 46), 0, 1);
     // O pneu tem um orçamento só: o que a curva gasta falta para frear e acelerar, e vice-versa.
     const side = latMax(S, vf, g), use = c.use = clamp(Math.abs(c.yaw * vf) / side, 0, 1), rest = Math.sqrt(1 - 0.8 * use * use);
     const ease = (k, to, up, down) => k + clamp(to - k, -down * h, up * h);
@@ -171,7 +193,8 @@ export class Race {
     if (pull > tCan) { if (this.help.tc) { pull = tCan * 0.96; if (vf > 2 && thr * Math.min(S.a0 * 1.32, push) > tCan * 1.12) c.tc = 0.12; } else { spin = clamp((pull / tCan - 1) * 2, 0, 1); pull = tCan * (1 - 0.22 * spin); } }
     c.spin = ease(c.spin, spin, 4, 6);
     if (moto) { const up = brk < 0.05 && use < 0.5 && vf > 3 && vf < 48 ? clamp((pull - S.a0 * 0.8) / (S.a0 * 0.35), 0, 1) * (this.help.tc ? 0.35 : 1) : 0; c.wheelie = ease(c.wheelie, up, 1.6, 3); }
-    const drag = (S.power / S.vmax ** 3) * vf * vf;
+    const drag = (S.power / S.vmax ** 3) * vf * vf * (c.open ? 0.8 : 1);
+    if (this.wear) c.rubber = Math.max(0, c.rubber - ((vf * h) / (T.L * this.tyre.life)) * (0.55 + use * 0.9 + c.lock * 6 + c.spin * 4 + (off ? 1 : 0)));
     let a = pull * (off ? 0.62 : 1) - drag * (1 - 0.2 * c.draft) - (1 - thr) * (1.4 + 2.6 * c.rpm) - stop - use * use * 0.7;
     if (off) a -= 4 + vf * 0.2;
     a -= G * p.slope * 0.7;
@@ -215,7 +238,7 @@ export class Race {
 
   // Reprojeta na pista, soma o progresso e resolve muros.
   follow(c, crashed) {
-    const T = this.track, S = this.S, p = this.p, was = T.project(c.x, c.z, c.hint, p);
+    const T = this.track, S = c.player ? this.P : this.S, p = this.p, was = T.project(c.x, c.z, c.hint, p);
     let ds = p.s - (((c.prog % T.L) + T.L) % T.L);
     if (ds > T.L / 2) ds -= T.L; if (ds < -T.L / 2) ds += T.L;
     c.prog += ds; c.hint = was.near; c.d = p.d; c.y = p.y; c.slope = p.slope;
@@ -229,6 +252,7 @@ export class Race {
     this.emit('wall', { hit: vn, side, x: c.x + rx * side, z: c.z + rz * side, y: c.y, v: c.v });
     vt *= Math.max(0.35, 1 - vn * 0.016);
     if (vn < 2) vt *= 0.996;
+    if (vn > 1.5 && c.player) lose(this);
     c.vx = Math.sin(p.th) * vt - rx * side * vn * 0.32; c.vz = Math.cos(p.th) * vt - rz * side * vn * 0.32;
     if (crashed) return;
     c.th += angDiff(p.th + side * 0.03, c.th) * Math.min(1, 0.25 + vn * 0.04);
@@ -314,7 +338,7 @@ export class Race {
         }
         if (back.ai) back.prog -= os * 0.5; else this.push(back, -os * 0.5);
       }
-      if (a.player || b.player) { const m = this.me; this.stats.touch += this.time - (this.lastTouch ?? -9) > 0.6 ? 1 : 0; this.lastTouch = this.time; this.emit('touch', { hit, x: (a.x + b.x) / 2, y: m.y, z: (a.z + b.z) / 2 }); }
+      if (a.player || b.player) { const m = this.me; if (hit > 1.2) lose(this); this.stats.touch += this.time - (this.lastTouch ?? -9) > 0.6 ? 1 : 0; this.lastTouch = this.time; this.emit('touch', { hit, x: (a.x + b.x) / 2, y: m.y, z: (a.z + b.z) / 2 }); }
     }
   }
   setV(c, v) { const k = v / Math.max(c.v, 0.1); c.v = v; if (c.player) { c.vx *= k; c.vz *= k; } }
@@ -333,29 +357,37 @@ export class Race {
     if (c.lap > 0) {
       const t = now - c.lapStart; c.last = t; c.laps.push(t);
       const record = t < c.best; if (record) c.best = t;
-      if (c.player && !c.done) this.emit('lap', { time: t, record: record && c.laps.length > 1, lap });
+      if (c.player && !c.done) lapped(this); if (c.player && !c.done) this.emit('lap', { time: t, record: record && c.laps.length > 1, lap });
     }
     c.lap = lap; c.lapStart = now;
-    if (lap > this.laps && !c.done) {
+    if (lap > this.laps && !c.done && !this.elim) {
       c.done = true; c.finish = now;
-      if (c.player) { c.ai = true; c.skill = 0.9; c.turbo = false; c.avoidT = 0; this.rank(); this.state = 'done'; this.emit('finish', { pos: c.pos }); }
-    } else if (c.player && lap === this.laps && this.laps > 1) this.emit('final');
+      if (c.player) { bank(this); c.ai = true; c.skill = 0.9; c.turbo = false; c.avoidT = 0; this.rank(); this.state = 'done'; this.emit('finish', { pos: c.pos }); }
+    } else if (c.player && lap === this.laps && this.laps > 1 && !this.elim) this.emit('final');
   }
 
   rank() {
-    const s = [...this.cars].sort((a, b) => (a.done || b.done ? a.finish - b.finish || b.prog - a.prog : b.prog - a.prog));
+    const s = [...this.cars].sort((a, b) => a.out || b.out ? (b.out || 1e12) - (a.out || 1e12) || b.prog - a.prog : (a.done || b.done ? a.finish - b.finish || b.prog - a.prog : b.prog - a.prog));
     s.forEach((c, i) => { if (c.player && !c.done && c.pos !== i + 1 && this.time > 3) { if (i + 1 < c.pos) this.stats.passes += c.pos - i - 1; this.emit(i + 1 < c.pos ? 'gain' : 'lose', { pos: i + 1 }); } c.pos = i + 1; });
     this.order = s;
   }
 
   // Resultado final: quem ainda corre recebe um tempo estimado pelo próprio ritmo.
   results() {
+    if (this.elim) return this.order.map((c) => ({ name: c.name, code: c.code, team: c.team, player: c.player, best: c.best, time: c.out || this.time, out: c.out, id: c.id }));
     const total = this.laps * this.track.L;
     const est = (c) => (c.done ? c.finish : this.time + (total - c.prog) / Math.max(20, (c.prog + 60) / Math.max(this.time, 1)));
     const rows = this.cars.map((c) => ({ name: c.name, code: c.code, team: c.team, player: c.player, best: c.best, time: est(c), id: c.id }));
     rows.sort((a, b) => a.time - b.time);
     return rows;
   }
+}
+
+// Retas compridas da pista, em metros: onde a asa móvel pode abrir.
+export function straights(T) {
+  if (T.zones) return T.zones; const out = [], n = T.n; let a = -1;
+  for (let i = 0; i <= n; i++) { const on = i < n && Math.abs(T.lineK[i]) < 0.0016; if (on && a < 0) a = i; if (!on && a >= 0) { if ((i - a) * T.step > 240) out.push([a * T.step + 40, i * T.step]); a = -1; } }
+  return (T.zones = out);
 }
 
 // Piloto automático usado nos testes: dirige o jogador pelos mesmos comandos do toque.

@@ -2,6 +2,14 @@
 
 Corrida 3D de fórmula e moto para iPad e iPhone. Equipes, pilotos e pistas são inventados.
 
+## O que tem
+
+- Fórmula e moto, 6 pistas que também correm no sentido invertido, com sol ou chuva.
+- Corrida, Copa, Eliminação, Relógio com medalhas e fantasma, e 24 missões mais o desafio do dia.
+- Oficina com peças, nível de piloto, pontos por manobra, desgaste de pneu, asa móvel e rádio do engenheiro.
+- Replay com câmeras de transmissão e modo foto.
+- Toque, giroscópio, teclado e controle Bluetooth (PlayStation, Xbox, Nintendo e outros), com botões configuráveis.
+
 ## Colocar no ar
 
 1. No repositório, abra **Settings → Pages**.

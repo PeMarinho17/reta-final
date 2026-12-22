@@ -1,9 +1,9 @@
-// Toque, teclado e controle. Entrega sempre { steer, thr, brk, turbo }.
+// Toque, teclado e, por pad.js, controle. Entrega sempre { steer, thr, brk, turbo }.
 const $ = (id) => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Input {
   constructor(onAction) {
-    this.steer = 0; this.graded = true; this.sens = 1; this.tilt = null; this.keys = new Set(); this.hold = { gas: 0, brake: 0, turbo: 0, left: 0, right: 0 }; this.act = onAction; this.padWas = {};
+    this.steer = 0; this.graded = true; this.sens = 1; this.tilt = null; this.keys = new Set(); this.hold = { gas: 0, brake: 0, turbo: 0, left: 0, right: 0 }; this.act = onAction;
     const zone = $('steer'), knob = $('knob'), base = $('stick'); let id = null, x0 = 0;
     const move = (e) => { if (e.pointerId !== id) return; const R = this.range(), d = e.clientX - x0; if (Math.abs(d) > R * 1.25) x0 = e.clientX - Math.sign(d) * R * 1.25; const k = clamp((e.clientX - x0) / R, -1, 1); this.steer = Math.sign(k) * Math.abs(k) ** 1.35; knob.style.transform = `translateX(${k * 62}px)`; };
     const end = (e) => { if (e.pointerId !== id) return; id = null; this.steer = 0; base.classList.remove('on'); base.style.left = base.style.top = ''; knob.style.transform = ''; this.rest?.(); };
@@ -29,10 +29,9 @@ export class Input {
   range() { return clamp(innerWidth * 0.085, 62, 105) * this.sens; }
   read(auto) {
     const K = this.keys, h = this.hold, any = (...a) => a.some((k) => K.has(k)); let steer = this.steer + (this.tilt ? this.tilt.steer() : 0) + (h.right - h.left) + ((any('arrowright', 'd') ? 1 : 0) - (any('arrowleft', 'a') ? 1 : 0)), gas = any('arrowup', 'w') ? 1 : h.gas, brk = any('arrowdown', 's') ? 1 : h.brake, turbo = !!h.turbo || any(' ', 'shift');
-    let pads = []; try { pads = navigator.getGamepads?.() || []; } catch { /* bloqueado no quadro */ }
-    for (const p of pads) if (p?.connected) { const x = p.axes[0] || 0; if (Math.abs(x) > 0.1) steer += Math.sign(x) * ((Math.abs(x) - 0.1) / 0.9) ** 1.4; steer += (p.buttons[15]?.pressed ? 1 : 0) - (p.buttons[14]?.pressed ? 1 : 0); gas = Math.max(gas, p.buttons[7]?.value || 0); brk = Math.max(brk, p.buttons[6]?.value || 0); turbo ||= !!(p.buttons[0]?.pressed || p.buttons[5]?.pressed); for (const [b, a] of [[9, 'pause'], [3, 'camera']]) { const d = !!p.buttons[b]?.pressed; if (d && !this.padWas[b]) this.act(a); this.padWas[b] = d; } break; }
+    const p = this.pad?.drive(); if (p) { steer += p.steer; gas = Math.max(gas, p.thr); brk = Math.max(brk, p.brk); turbo ||= p.turbo; }
     if (this.tilt) $('knob').style.transform = `translateX(${clamp(this.tilt.val, -1, 1) * 62}px)`;
     if (auto) gas = clamp(1 - brk * 2.2, 0, 1);
-    return { steer: clamp(steer, -1, 1), thr: gas, brk, turbo };
+    return { steer: clamp(steer, -1, 1), thr: gas, brk, turbo, back: !!p?.back || any('b') };
   }
 }

@@ -49,6 +49,13 @@ export const LEVELS = [
   { id: 'facil', name: 'Fácil', base: 0.80, span: 0.09, rubber: 0.05 },
   { id: 'medio', name: 'Médio', base: 0.875, span: 0.075, rubber: 0.03 },
   { id: 'dificil', name: 'Difícil', base: 0.935, span: 0.06, rubber: 0.012 },
+  { id: 'lenda', name: 'Lenda', base: 0.975, span: 0.05, rubber: 0.008 },
+  { id: 'adapta', name: 'Adaptável', base: 0.85, span: 0.08, rubber: 0.03 }, // a base muda com os seus resultados
+];
+
+// Pneus: aderência, voltas que aguenta e quanto perde no fim.
+export const TYRES = [
+  { name: 'Macio', g: 1.025, life: 3.6 }, { name: 'Médio', g: 1, life: 6.5 }, { name: 'Duro', g: 0.985, life: 12 },
 ];
 
 export const LAP_OPTIONS = [2, 3, 5, 8];

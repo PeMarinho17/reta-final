@@ -66,6 +66,8 @@ export class Sound {
   tap() { this.tone(620, 0.05, { type: 'triangle', g: 0.09, to: 820 }); }
   light() { this.tone(440, 0.22, { g: 0.09 }); }
   go() { this.tone(880, 0.7, { g: 0.11 }); }
+  skill(n) { const f = 740 * 2 ** (Math.min(n - 1, 9) / 12); this.tone(f, 0.09, { type: 'triangle', g: 0.09 }); this.tone(f * 1.5, 0.12, { type: 'triangle', g: 0.08, at: 0.06 }); }
+  wing() { this.burst(5200, 0.22, 0.16, 2); this.tone(1200, 0.08, { type: 'sine', g: 0.07, to: 1700 }); }
   gear(up) { this.burst(up ? 2600 : 1500, 0.07, up ? 0.3 : 0.2); }
   hit(k) { if (!this.every('hit', 130)) return; this.burst(500 + k * 60, 0.22 + Math.min(0.4, k * 0.02), clamp(0.15 + k * 0.045, 0, 0.95)); if (k > 5) this.tone(90, 0.25, { type: 'sine', g: 0.3, to: 38 }); }
   scrape() { if (this.every('scrape', 90)) this.burst(3200, 0.1, 0.13, 3); }

@@ -29,7 +29,7 @@
 <main id="setup" class="screen">
   <header><button id="back" class="btn ghost" type="button">Voltar</button><h2 id="cat-name">Fórmula</h2><div class="seg" id="modes" role="group" aria-label="Modo"></div><button id="setup-set" class="btn ghost" type="button">Ajustes</button></header>
   <section class="garage">
-    <p id="team-name"></p>
+    <div class="gline"><p id="team-name"></p><button id="shop-open" class="btn" type="button">Oficina<small id="driver"></small></button></div>
     <div class="swatches" id="teams" role="group" aria-label="Equipe"></div>
     <div class="swatches small" id="helmets" role="group" aria-label="Capacete"></div>
   </section>
@@ -37,8 +37,7 @@
     <div id="tracks" role="group" aria-label="Pista"></div>
     <div id="missions" role="group" aria-label="Missões"></div>
     <p id="mode-note"></p>
-    <div class="row" id="row-lv"><span id="lv-l">Rivais</span><div class="seg" id="levels" role="group" aria-labelledby="lv-l"></div></div>
-    <div class="row" id="row-lp"><span id="lp-l">Voltas</span><div class="duo"><div class="seg" id="laps" role="group" aria-labelledby="lp-l"></div><div class="seg" id="sky" role="group" aria-label="Tempo"></div></div></div>
+    <button id="rules" class="btn" type="button"><b>Regras</b><span id="rules-t"></span></button>
     <div class="cta"><button id="race" class="btn big" type="button">Correr</button><button id="race2" class="btn big alt" type="button" hidden>Recomeçar</button></div>
   </section>
 </main>
@@ -47,12 +46,13 @@
 
 <div id="hud" class="screen">
   <div class="tl"><div class="pos"><b id="h-pos">12</b><span id="h-of">de 12</span></div><ol id="tower"></ol></div>
-  <div class="tc"><div class="lap"><span id="h-lap">Volta 1 de 3</span><b id="h-time">0:00.0</b></div><p id="h-best"></p><b id="h-delta"></b><ul id="goals"></ul></div>
+  <div class="tc"><div class="lap"><span id="h-lap">Volta 1 de 3</span><b id="h-time">0:00.0</b></div><p id="h-best"></p><b id="h-delta"></b><ul id="goals"></ul><p id="combo"><b id="c-n"></b><span id="c-t"></span></p><p id="radio"></p></div>
   <div class="tr"><div class="tb"><button id="b-cam" class="btn hudb" type="button">Câmera</button><button id="b-pause" class="btn hudb" type="button">Pausa</button></div><canvas id="map" width="300" height="220" aria-hidden="true"></canvas></div>
   <div id="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <i id="near-l" class="near"></i><i id="near-r" class="near"></i>
   <p id="toast" role="status"></p><p id="hint"></p>
   <div id="steer"><div id="stick"><i id="knob"></i></div><div class="arrows"><button id="b-left" type="button" aria-label="Esquerda"></button><button id="b-right" type="button" aria-label="Direita"></button></div></div>
-  <div class="dash"><i class="rpm"><i id="h-rpm"></i></i><div><p class="aids"><span id="h-abs">ABS</span><span id="h-tc">TRAÇÃO</span></p><b id="h-gear">1</b><b id="h-speed">0</b><span>km/h</span></div><i class="nrg"><i id="h-nrg"></i></i></div>
+  <div class="dash"><i class="rpm"><i id="h-rpm"></i></i><div><p class="aids"><span id="h-abs">ABS</span><span id="h-tc">TRAÇÃO</span><span id="h-wing">ASA</span><span id="h-tyre"></span></p><b id="h-gear">1</b><b id="h-speed">0</b><span>km/h</span></div><i class="nrg"><i id="h-nrg"></i></i></div>
   <div class="pedals"><button id="b-turbo" type="button"><span>Turbo</span></button><button id="b-brake" type="button"><span>Freio</span></button><button id="b-gas" type="button"><span>Acelera</span></button></div>
   <button id="b-rewind" class="btn hudb" type="button" aria-label="Rebobinar">↺ <b id="h-rw">3</b></button>
 </div>
@@ -66,18 +66,39 @@
 
 <div id="results" class="screen"><div class="sheet">
   <div class="rhead"><b id="r-pos">1º</b><div><h2 id="r-title"></h2><p id="r-sub"></p></div></div>
-  <ul id="r-goals"></ul><p id="r-prize"></p><div class="tables"><ol id="r-list"></ol><div id="r-champ" hidden><h3>Campeonato</h3><ol id="r-points"></ol></div></div>
-  <div class="cta"><button id="r-next" class="btn big" type="button"></button><button id="r-again" class="btn big alt" type="button">Correr de novo</button><button id="r-menu" class="btn big alt" type="button">Menu</button></div>
+  <ul id="r-goals"></ul><p id="r-prize"></p><p id="r-gain"></p><div class="tables"><ol id="r-list"></ol><div id="r-champ" hidden><h3>Campeonato</h3><ol id="r-points"></ol></div></div>
+  <div class="cta"><button id="r-next" class="btn big" type="button"></button><button id="r-again" class="btn big alt" type="button">Correr de novo</button><button id="r-replay" class="btn big alt" type="button">Replay</button><button id="r-menu" class="btn big alt" type="button">Menu</button></div>
 </div></div>
 
 <div id="panel" hidden role="dialog" aria-modal="true" aria-labelledby="p-title"><div class="sheet">
   <h2 id="p-title">Pausa</h2>
-  <div class="pbtns" id="p-race"><button id="p-go" class="btn big" type="button">Continuar</button><button id="p-reset" class="btn" type="button">Recolocar na pista</button><button id="p-redo" class="btn" type="button">Recomeçar</button><button id="p-quit" class="btn" type="button">Sair da corrida</button></div>
+  <div class="pbtns" id="p-race"><button id="p-go" class="btn big" type="button">Continuar</button><button id="p-reset" class="btn" type="button">Recolocar na pista</button><button id="p-redo" class="btn" type="button">Recomeçar</button><button id="p-photo" class="btn" type="button">Modo foto</button><button id="p-quit" class="btn" type="button">Sair da corrida</button></div>
   <div class="seg" id="o-tabs" role="group" aria-label="Seção"></div>
   <div id="opts"></div>
   <div class="pbtns two" id="o-tools"><button id="p-edit" class="btn" type="button">Editar painel</button><button id="p-zero" class="btn" type="button">Centralizar volante</button></div>
   <button id="p-close" class="btn big" type="button">Pronto</button>
 </div></div>
+<div id="brief" class="over" hidden role="dialog" aria-modal="true" aria-labelledby="b-title"><div class="sheet">
+  <h2 id="b-title">Regras da corrida</h2>
+  <div class="row" id="row-lv"><span id="lv-l">Rivais</span><div class="seg" id="levels" role="group" aria-labelledby="lv-l"></div></div>
+  <div class="row" id="row-lp"><span id="lp-l">Voltas</span><div class="seg" id="laps" role="group" aria-labelledby="lp-l"></div></div>
+  <div class="row" id="row-sk"><span id="sk-l">Tempo</span><div class="seg" id="sky" role="group" aria-labelledby="sk-l"></div></div>
+  <div class="row" id="row-rv"><span id="rv-l">Sentido</span><div class="seg" id="ways" role="group" aria-labelledby="rv-l"></div></div>
+  <div class="row" id="row-ty"><span id="ty-l">Pneu</span><div class="seg" id="tyres" role="group" aria-labelledby="ty-l"></div></div>
+  <p class="note" id="b-note"></p>
+  <button id="b-ok" class="btn big" type="button">Pronto</button>
+</div></div>
+
+<div id="shop" class="over" hidden role="dialog" aria-modal="true" aria-labelledby="s-title"><div class="sheet">
+  <div class="shead"><h2 id="s-title">Oficina</h2><p id="s-cr"></p></div>
+  <div class="lvl"><span id="s-lv"></span><i class="bar"><i id="s-xp"></i></i></div>
+  <div id="s-parts"></div>
+  <button id="s-ok" class="btn big" type="button">Pronto</button>
+</div></div>
+
+<div id="replay" class="screen"><p id="v-time"></p><div class="vbar"><button id="v-cam" class="btn hudb" type="button">Câmera</button><button id="v-slow" class="btn hudb" type="button">Lenta</button><button id="v-photo" class="btn hudb" type="button">Foto</button><button id="v-out" class="btn hudb" type="button">Sair</button></div></div>
+<div id="photo" class="screen"><p>Arraste para girar. Dois dedos aproximam.</p><div class="vbar"><button id="f-in" class="btn hudb" type="button" aria-label="Aproximar">+</button><button id="f-far" class="btn hudb" type="button" aria-label="Afastar">−</button><button id="f-save" class="btn hudb" type="button">Salvar foto</button><button id="f-out" class="btn hudb" type="button">Sair</button></div></div>
+<p id="snack" role="status"></p>
 <div id="fail" hidden><p>Este navegador não abriu o modo 3D. No iPad ou iPhone, atualize o sistema e abra de novo.</p></div>
 <script>addEventListener('error',function(e){if(document.body.dataset.screen==='boot'&&(!e.target||e.target===window||e.target.tagName==='SCRIPT'))document.getElementById('fail').hidden=false},true)</script>
 <script type="module" src="js/main.js"></script>
