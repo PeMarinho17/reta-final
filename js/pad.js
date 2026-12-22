@@ -81,7 +81,7 @@ export class Pad {
 // Anda pelos botões da tela com o direcional.
 export class Focus {
   constructor() { this.el = null; this.at = null; }
-  root() { return ['shop', 'brief', 'panel'].map((i) => document.getElementById(i)).find((e) => e && !e.hidden) || document.getElementById(document.body.dataset.screen); }
+  root() { return ['shop', 'brief', 'panel', 'room'].map((i) => document.getElementById(i)).find((e) => e && !e.hidden) || document.getElementById(document.body.dataset.screen); }
   all() { const r = this.root(); return r ? [...r.querySelectorAll('button')].filter((b) => !b.disabled && b.checkVisibility?.({ visibilityProperty: true }) !== false && b.getClientRects().length) : []; }
   mark(e) { this.el?.classList.remove('padon'); this.el = e; if (!e) return; e.classList.add('padon'); this.at = { box: e.parentElement, i: [...e.parentElement.children].indexOf(e), id: e.id, r: e.getBoundingClientRect() }; e.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }
   clear() { this.el?.classList.remove('padon'); this.el = null; }

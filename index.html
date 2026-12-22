@@ -23,7 +23,7 @@
   <h1>Reta Final</h1>
   <button id="go-formula" class="pick pick-a" type="button"><b>Fórmula</b><span>330 km/h, asas e freada tarde</span></button>
   <button id="go-moto" class="pick pick-b" type="button"><b>Moto</b><span>Joelho no chão, inclinação e coragem</span></button>
-  <button id="title-set" class="btn ghost corner" type="button">Ajustes</button>
+  <button id="title-net" class="btn corner left" type="button">Com amigos</button><button id="title-set" class="btn ghost corner" type="button">Ajustes</button>
 </main>
 
 <main id="setup" class="screen">
@@ -87,6 +87,22 @@
   <div class="row" id="row-ty"><span id="ty-l">Pneu</span><div class="seg" id="tyres" role="group" aria-labelledby="ty-l"></div></div>
   <p class="note" id="b-note"></p>
   <button id="b-ok" class="btn big" type="button">Pronto</button>
+</div></div>
+
+<div id="room" class="over" hidden role="dialog" aria-modal="true" aria-labelledby="n-title"><div class="sheet">
+  <div class="shead"><h2 id="n-title">Correr com amigos</h2><b id="n-big"></b></div>
+  <div id="n-in">
+    <label class="fld"><span>Seu nome</span><input id="n-name" type="text" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Piloto"></label>
+    <div class="nduo"><section><b>Criar uma sala</b><span>Você escolhe a corrida. Até 8 pessoas, cada uma no seu aparelho.</span><button id="n-make" class="btn big" type="button">Criar sala</button></section>
+    <section><b>Entrar numa sala</b><label class="fld"><span>Código</span><input id="n-code" type="text" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD"></label><button id="n-join" class="btn big" type="button" disabled>Entrar</button></section></div>
+  </div>
+  <p class="note" id="n-note" role="status"></p>
+  <div id="n-room" hidden>
+    <section class="nside"><div class="ninv"><canvas id="n-qr" role="img" aria-label="Código QR para entrar na sala"></canvas><div><span>Amigos no mesmo Wi-Fi apontam a câmera, abrem o link ou digitam o código.</span><button id="n-send" class="btn" type="button">Mandar link</button></div></div>
+    <ul id="n-list"></ul><div class="swatches" id="n-teams" role="group" aria-label="Sua equipe"></div></section>
+    <section class="nmain"><div id="n-opts"></div><p id="n-sum"></p><button id="n-go" class="btn big" type="button">Correr</button></section>
+  </div>
+  <div class="pbtns two"><button id="n-back" class="btn" type="button">Voltar</button></div>
 </div></div>
 
 <div id="shop" class="over" hidden role="dialog" aria-modal="true" aria-labelledby="s-title"><div class="sheet">
